@@ -236,7 +236,7 @@ tr.gap td{padding:2px;border-bottom:1px dashed var(--ln)}
 
 <section id="v-rank" hidden>
 <div class="head"><h2>Rankings</h2><small id="rkNote">Best test result per player. Needs 90% accuracy or better.</small></div>
-<div class="opts" style="margin-top:14px"><div class="seg" id="rkMode"></div><div class="seg" id="rkVal"></div><div class="seg" id="rkCat"></div></div>
+<div class="opts" style="margin-top:14px"><div class="seg" id="rkMode"></div><div class="seg" id="rkVal"></div><div class="seg" id="rkCat"></div><button class="ghost" id="rkChg" hidden>Change name</button></div>
 <div id="rkMe" class="rkme"></div>
 <div id="rkBody"></div>
 </section>
@@ -516,7 +516,7 @@ function prog(){
 }
 
 /* ---------- rankings ---------- */
-let RK={val:30,cat:'english',tok:0,name:undefined,pvp:false};
+let RK={val:30,cat:'english',tok:0,name:undefined,pvp:false,edit:false};
 const NAME_RE=/^[A-Za-z0-9_. -]{2,20}$/;
 function rkFilters(){
   const f=(id,key,items,cur)=>$(id).innerHTML=items.map(([v,l])=>`<button data-r="${key}" data-v="${v}" class="${v==cur?'on':''}">${l}</button>`).join('');
@@ -528,6 +528,7 @@ function rkFilters(){
 }
 async function rkMe(){
   const m=$('#rkMe');
+  $('#rkChg').hidden=true;
   if(!sb){m.hidden=true;return}
   m.hidden=false;
   if(!U){m.innerHTML='<p>Sign in to put your results on the board. Your account keeps your scores.</p><button class="pri" id="rkSign">Sign in</button>';$('#rkSign').onclick=openAcct;return}
@@ -535,7 +536,9 @@ async function rkMe(){
     const {data,error}=await sb.from('keyflow_names').select('name').maybeSingle();
     RK.name=error?undefined:(data?data.name:null);
   }
-  m.innerHTML=`<p>${RK.name?`You appear as <b style="color:var(--tx)">${escS(RK.name)}</b>.`:'Pick a display name to appear on the board.'} Letters, numbers, spaces and . _ - (2 to 20 characters).</p><input id="rkName" aria-label="Display name" maxlength="20" autocomplete="off" value="${RK.name?escS(RK.name):''}"><button class="pri" id="rkSave">${RK.name?'Change name':'Save name'}</button><span class="bad" id="rkErr" role="alert"></span>`;
+  if(RK.name&&!RK.edit){m.hidden=true;m.innerHTML='';$('#rkChg').hidden=false;return}
+  m.innerHTML=`<p>${RK.name?`You appear as <b style="color:var(--tx)">${escS(RK.name)}</b>.`:'Pick a display name to appear on the board.'} Letters, numbers, spaces and . _ - (2 to 20 characters).</p><input id="rkName" aria-label="Display name" maxlength="20" autocomplete="off" value="${RK.name?escS(RK.name):''}"><button class="pri" id="rkSave">${RK.name?'Change name':'Save name'}</button>${RK.name?'<button class="ghost" id="rkCx">Cancel</button>':''}<span class="bad" id="rkErr" role="alert"></span>`;
+  if(RK.name)$('#rkCx').onclick=()=>{RK.edit=false;rkMe()};
   $('#rkSave').onclick=async()=>{
     const n=$('#rkName').value.trim(),er=$('#rkErr');
     if(!NAME_RE.test(n)||n!==$('#rkName').value.trim()){er.textContent='Use 2 to 20 letters, numbers, spaces or . _ -';return}
@@ -543,7 +546,7 @@ async function rkMe(){
     const {error}=await sb.from('keyflow_names').upsert({user_id:U.id,name:n,updated_at:new Date().toISOString()},{onConflict:'user_id'});
     $('#rkSave').disabled=false;
     if(error){er.textContent=error.code==='23505'?'That name is taken. Try another.':'Could not save the name. Check your connection and try again.';return}
-    RK.name=n;rank();
+    RK.name=n;RK.edit=false;rank();
   };
 }
 async function rank(){
@@ -828,7 +831,7 @@ async function signOut(){
   const ok=await flush();
   if(!ok&&!outArmed){armOut(true);return}
   await sb.auth.signOut();
-  S.history=[];S.lessons={};S.keys={};S.kp={};S.lp={};S.cl=0;S.uid=null;S.sd=0;save();RK.name=undefined;
+  S.history=[];S.lessons={};S.keys={};S.kp={};S.lp={};S.cl=0;S.uid=null;S.sd=0;save();RK.name=undefined;RK.edit=false;
   closeAcct();refresh();
 }
 if(sb){
@@ -880,6 +883,7 @@ $('#aUp').onclick=()=>auth('up');
 $('#aX1').onclick=$('#aX2').onclick=closeAcct;
 $('#aSync').onclick=()=>{syncAll()};
 $('#aOutBtn').onclick=signOut;
+$('#rkChg').onclick=()=>{RK.edit=true;rkMe()};
 $('#adQ').oninput=adRender;$('#adRef').onclick=adminView;
 $('#bExp').onclick=()=>{$('#ta').value=JSON.stringify({history:S.history.map(({u,...h})=>h),lessons:S.lessons,weakKeyStats:S.keys},null,2);$('#dlg').hidden=false;$('#ta').select()};
 $('#bCopy').onclick=()=>{const t=$('#ta');t.select();try{navigator.clipboard.writeText(t.value)}catch(e){}try{document.execCommand('copy')}catch(e){}$('#bCopy').textContent='Copied'};
